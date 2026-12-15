@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520">
+<rect width="1100" height="520" fill="#f7f9fc"/>
+<text x="550" y="48" font-family="Arial" font-size="28" font-weight="bold" text-anchor="middle" fill="#17233b">AWS Two-Tier Web Application</text>
+<rect x="60" y="100" width="980" height="360" rx="18" fill="#eef4fb" stroke="#3973ad" stroke-width="3"/>
+<text x="90" y="135" font-family="Arial" font-size="22" font-weight="bold" fill="#17478a">AWS VPC</text>
+<rect x="110" y="190" width="360" height="210" rx="14" fill="#fff" stroke="#2d7d46" stroke-width="3"/>
+<text x="290" y="225" font-family="Arial" font-size="21" font-weight="bold" text-anchor="middle" fill="#225b36">Web Tier · EC2 (Ubuntu)</text>
+<text x="290" y="270" font-family="Arial" font-size="18" text-anchor="middle" fill="#17233b">Apache HTTP Server</text>
+<text x="290" y="305" font-family="Arial" font-size="18" text-anchor="middle" fill="#17233b">PHP + MySQLi</text>
+<text x="290" y="350" font-family="Arial" font-size="15" text-anchor="middle" fill="#53657a">Student Directory</text>
+<rect x="630" y="190" width="360" height="210" rx="14" fill="#fff" stroke="#b7791f" stroke-width="3"/>
+<text x="810" y="225" font-family="Arial" font-size="21" font-weight="bold" text-anchor="middle" fill="#805515">Database Tier · EC2 (Ubuntu)</text>
+<text x="810" y="275" font-family="Arial" font-size="20" text-anchor="middle" fill="#17233b">MySQL Server</text>
+<text x="810" y="315" font-family="Arial" font-size="18" text-anchor="middle" fill="#17233b">university.student</text>
+<text x="810" y="350" font-family="Arial" font-size="15" text-anchor="middle" fill="#53657a">Private IP only</text>
+<rect x="390" y="105" width="320" height="48" rx="10" fill="#fff" stroke="#64748b" stroke-width="2"/>
+<text x="550" y="136" font-family="Arial" font-size="18" text-anchor="middle" fill="#17233b">Browser · HTTP</text>
+<path d="M550 153 V170 H290 V185" fill="none" stroke="#3973ad" stroke-width="3"/>
+<polygon points="283,178 297,178 290,190" fill="#3973ad"/>
+<path d="M470 295 H625" fill="none" stroke="#b7791f" stroke-width="4"/>
+<polygon points="625,288 639,295 625,302" fill="#b7791f"/>
+<text x="550" y="278" font-family="Arial" font-size="16" text-anchor="middle" fill="#805515">Private VPC connection</text>
+<text x="550" y="325" font-family="Arial" font-size="15" text-anchor="middle" fill="#805515">MySQL TCP 3306</text>
+<text x="550" y="490" font-family="Arial" font-size="14" text-anchor="middle" fill="#64748b">Conceptual lab architecture · not to scale</text>
+</svg>
