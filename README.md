@@ -4,18 +4,29 @@ A hands-on AWS project deploying a PHP student directory on one Ubuntu EC2 insta
 
 ## Architecture
 
-```text
-Browser --HTTP--> Web EC2 (Apache + PHP + MySQLi)
-                         |
-                         | MySQL TCP 3306 over private VPC networking
-                         v
-                  Database EC2 (MySQL)
-                         |
-                         v
-                  university.student
-```
+![Two-tier architecture](architecture/architecture.svg)
+
+The browser sends HTTP requests to the Apache/PHP web tier. PHP connects to MySQL on the separate database EC2 instance over private VPC networking (TCP 3306).
+
+## Demonstration
+
+The application was tested in the AWS lab and displayed student records retrieved from the MySQL database. The database query and private-network connectivity were also tested independently.
+
+> **Lab status:** AWS resources may be stopped or terminated after testing to avoid ongoing charges. This repository documents the completed lab configuration; it is not a live hosted demo.
+
+## Screenshots
+
+See the [screenshots directory](screenshots/) for AWS console and application evidence:
+- VPC resource map and subnet layout
+- EC2 web and database instances
+- Security group rules
+- Running University Student Directory
+- MySQL query output
+- Private network connectivity test
+- Private route table
 
 ## Features
+
 - Separate web and database EC2 instances.
 - Apache, PHP and MySQLi on the web tier.
 - MySQL on the database tier.
@@ -25,17 +36,23 @@ Browser --HTTP--> Web EC2 (Apache + PHP + MySQLi)
 - HTML output escaping and generic visitor-facing database error handling.
 
 ## Repository layout
-- web/index.php: student directory application.
-- web/db-config.example.php: safe configuration template.
-- database/setup.sql: database schema and sample records.
-- docs/aws-deployment.md: deployment, networking and security guide.
+
+- `web/index.php`: student directory application.
+- `web/db-config.example.php`: safe configuration template.
+- `database/setup.sql`: database schema and sample records.
+- `architecture/architecture.svg`: architecture diagram.
+- `docs/aws-deployment.md`: deployment, networking and security guide.
+- `docs/troubleshooting.md`: common deployment and connectivity issues.
+- `screenshots/`: deployment evidence.
 
 ## Deployment
-Follow docs/aws-deployment.md. Replace all example values with your own AWS environment values.
 
-The application expects /etc/university-db.php to return a PHP array containing host, user and password. Never commit the real configuration file or credentials.
+Follow [docs/aws-deployment.md](docs/aws-deployment.md). Replace all example values with your own AWS environment values.
+
+The application expects `/etc/university-db.php` to return a PHP array containing `host`, `user` and `password`. Never commit the real configuration file or credentials.
 
 ## Security
+
 - Never commit passwords, private keys or cloud credentials.
 - Do not expose MySQL TCP 3306 to the public internet.
 - Restrict database ingress to the web tier security group.
@@ -44,4 +61,5 @@ The application expects /etc/university-db.php to return a PHP array containing 
 - This lab uses HTTP unless TLS is configured separately.
 
 ## Scope
+
 This is a learning lab with two EC2 instances. It does not implement an Application Load Balancer, Auto Scaling, multi-AZ database failover or production-grade high availability.
