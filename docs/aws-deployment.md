@@ -181,7 +181,7 @@ SELECT * FROM student;
 Alternatively, copy the repository's SQL file to the DB instance and execute it:
 
 ```bash
-mysql -u root < database/setup.sql
+sudo mysql < database/setup.sql
 ```
 
 The SQL file contains the same schema and sample records.
