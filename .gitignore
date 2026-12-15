@@ -1,0 +1,13 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+db-config.php
+university-db.php
+*.pem
+*.key
+
+# Local editor and OS files
+.DS_Store
+Thumbs.db
+.vscode/
