@@ -16,14 +16,35 @@ The application was tested in the AWS lab and displayed student records retrieve
 
 ## Screenshots
 
-See the [screenshots directory](screenshots/) for AWS console and application evidence:
-- VPC resource map and subnet layout
-- EC2 web and database instances
-- Security group rules
-- Running University Student Directory
-- MySQL query output
-- Private network connectivity test
-- Private route table
+The following screenshots document the AWS environment and application tests. They will render once the corresponding image files are pushed into the `screenshots/` directory.
+
+### 1. VPC and subnet resource map
+
+![VPC resource map](screenshots/01-vpc-and-subnets.webp)
+
+### 2. EC2 instances
+
+![EC2 instances](screenshots/02-ec2-instances.webp)
+
+### 3. Security group rules
+
+![Security group inbound rules](screenshots/03-security-groups.webp)
+
+### 4. University Student Directory
+
+![University Student Directory application](screenshots/04-web-application.webp)
+
+### 5. MySQL database query
+
+![MySQL student records](screenshots/05-database-records.webp)
+
+### 6. Private network connectivity
+
+![Private network connectivity test](screenshots/06-private-connectivity.webp)
+
+### 7. Private subnet route table
+
+![Private route table](screenshots/07-route-tables.webp)
 
 ## Features
 
