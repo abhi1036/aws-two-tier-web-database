@@ -1,10 +1,11 @@
 # Step-by-Step AWS Deployment Guide
 
-This guide builds the four-column University Student Directory from scratch using two Ubuntu EC2 instances:
+This guide builds the four-column University Student Directory using two Ubuntu EC2 instances:
 
 - **Web tier:** Apache + PHP + MySQLi.
 - **Database tier:** MySQL on a separate EC2 instance in a private subnet.
 - **Connection:** PHP connects to MySQL over the VPC private network on TCP 3306.
+- **Application features:** administrator login, add student, list students, and delete student.
 
 The examples use the AWS region `ap-southeast-2` (Sydney), but you can use another region. Replace every placeholder such as `WEB_PRIVATE_IP`, `DB_PRIVATE_IP`, `VPC_ID`, and `YOUR_PUBLIC_IP/32` with your own values.
 
@@ -34,7 +35,7 @@ In the AWS Console:
 6. Keep the VPC local route so the two subnets can communicate privately.
 7. For package downloads from the private DB subnet, create a NAT Gateway in the public subnet, allocate/associate an Elastic IP, and add `0.0.0.0/0` to the private subnet route table pointing to the NAT Gateway. Associate the private subnet with that route table.
 
-**Cost note:** NAT Gateways and public IPv4 addresses can incur charges. You can temporarily use a controlled alternative for package installation, but do not put a public IP on the database instance just to make package downloads work. Delete the NAT Gateway and release its Elastic IP when the lab is finished.
+**Cost note:** NAT Gateways and public IPv4 addresses can incur charges. Delete the NAT Gateway and release its Elastic IP when the lab is finished.
 
 ## 2. Create security groups
 
@@ -49,8 +50,6 @@ Inbound rules:
 | SSH | 22 | Your public IP only, as `YOUR_PUBLIC_IP/32` |
 | HTTP | 80 | Your chosen test client range; for a temporary public demo, `0.0.0.0/0` |
 
-Outbound: allow the web instance to reach the DB security group on TCP 3306. Default outbound-all is acceptable for this learning lab, but can be narrowed.
-
 ### Database security group (`db-sg`)
 
 Inbound rule:
@@ -59,108 +58,66 @@ Inbound rule:
 |---|---:|---|
 | MySQL/Aurora | 3306 | `web-sg` security group |
 
-Do not allow public inbound MySQL (3306) or public SSH to the DB instance. Using the web security group as the source is preferable to hard-coding the web instance IP in the security group.
+Do not allow public inbound MySQL (3306) or public SSH to the DB instance.
 
 ## 3. Launch the EC2 instances
 
-Launch two Ubuntu Server EC2 instances in the same VPC:
+Launch two Ubuntu Server EC2 instances in the same VPC.
 
-**Web instance**
-- Subnet: public web subnet.
-- Auto-assign public IPv4: enabled.
-- Security group: `web-sg`.
-- Key pair: select or create your SSH key pair.
-- Record its private IP as `WEB_PRIVATE_IP` and public IP as `WEB_PUBLIC_IP`.
+**Web instance:** public web subnet, public IPv4 enabled, `web-sg`.
 
-**Database instance**
-- Subnet: private DB subnet.
-- Auto-assign public IPv4: disabled.
-- Security group: `db-sg`.
-- Use the same key pair for this lab if you plan to SSH through the web host, or use AWS Systems Manager when configured.
-- Record its private IP as `DB_PRIVATE_IP`.
+**Database instance:** private DB subnet, no public IPv4, `db-sg`.
 
-Connect to the web instance from your computer:
-
-```bash
-chmod 400 CloudDevOps-Key.pem
-ssh -i CloudDevOps-Key.pem ubuntu@WEB_PUBLIC_IP
-```
-
-For administration of a private instance, prefer Systems Manager Session Manager or SSH agent forwarding/bastion access. Do not permanently copy private keys onto the web server. If you temporarily copy a key for a lab exercise, remove it immediately afterward and consider rotating it if it was exposed.
+Record both private IP addresses. Prefer Systems Manager Session Manager or SSH agent forwarding for private-instance administration; do not permanently copy private keys onto the web server.
 
 ## 4. Install Apache and PHP on the web instance
 
-Run these commands on the **web EC2**:
+Run on the **web EC2**:
 
 ```bash
 sudo apt update
 sudo apt install apache2 php libapache2-mod-php php-mysql -y
 sudo systemctl enable --now apache2
-sudo systemctl status apache2
 php -m | grep -i mysqli
-```
-
-Install the MySQL command-line client for connectivity and permission tests:
-
-```bash
-sudo apt install mysql-client-core -y
-```
-
-Check that Apache is listening on port 80:
-
-```bash
-sudo ss -lntp | grep ':80'
 ```
 
 ## 5. Install and configure MySQL on the database instance
 
-Connect to the private DB instance using your approved management path. Run on the **DB EC2**:
+Run on the **DB EC2**:
 
 ```bash
 sudo apt update
 sudo apt install mysql-server -y
 sudo systemctl enable --now mysql
-sudo systemctl status mysql
-```
-
-Edit the MySQL server configuration:
-
-```bash
 sudo nano /etc/mysql/mysql.conf.d/mysqld.cnf
 ```
 
-Under `[mysqld]`, set `bind-address` to the **DB instance's own private IP**, not the web instance IP:
+Under `[mysqld]`, set the listener to the DB instance's own private IP:
 
 ```ini
 bind-address = DB_PRIVATE_IP
 mysqlx-bind-address = 127.0.0.1
 ```
 
-Save the file and restart MySQL:
+Then:
 
 ```bash
 sudo systemctl restart mysql
-sudo systemctl status mysql
 sudo ss -lntp | grep ':3306'
 ```
 
-The listener should be on the DB private address (or another deliberately configured reachable interface), not only `127.0.0.1`.
-
 ## 6. Create the database and sample records
 
-On the DB EC2:
+On the DB EC2, run:
 
 ```bash
 sudo mysql
 ```
 
-At the MySQL prompt, run:
+At the MySQL prompt:
 
 ```sql
-CREATE DATABASE university
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
-
+CREATE DATABASE university CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE university;
 
 CREATE TABLE student (
@@ -178,58 +135,37 @@ INSERT INTO student (name, email, course) VALUES
 SELECT * FROM student;
 ```
 
-Alternatively, copy the repository's SQL file to the DB instance and execute it:
+## 7. Create the application database account
 
-```bash
-sudo mysql < database/setup.sql
-```
-
-The SQL file contains the same schema and sample records.
-
-## 7. Create a least-privilege MySQL application account
-
-Still on the DB EC2, open MySQL as an administrator:
+The web application now needs to list, add, and delete records. On the DB EC2, open MySQL as an administrator:
 
 ```bash
 sudo mysql
 ```
 
-Create a dedicated account. Replace `WEB_PRIVATE_IP` with the web EC2 private IP and choose a unique strong password. Do not reuse your SSH key passphrase or another account password.
+Create a dedicated account restricted to the web EC2 private IP. Replace the password with a unique strong password:
 
 ```sql
-CREATE USER 'student_reader'@'WEB_PRIVATE_IP'
+CREATE USER 'student_manager'@'WEB_PRIVATE_IP'
 IDENTIFIED BY 'REPLACE_WITH_A_UNIQUE_STRONG_PASSWORD';
 
-GRANT SELECT ON university.student
-TO 'student_reader'@'WEB_PRIVATE_IP';
+GRANT SELECT, INSERT, DELETE ON university.student
+TO 'student_manager'@'WEB_PRIVATE_IP';
 
-SHOW GRANTS FOR 'student_reader'@'WEB_PRIVATE_IP';
-
-SELECT user, host
-FROM mysql.user
-WHERE user = 'student_reader';
+SHOW GRANTS FOR 'student_manager'@'WEB_PRIVATE_IP';
 ```
 
-The application only needs SELECT access. Do not grant INSERT, UPDATE, DELETE, or global privileges.
+This account can read, add, and delete rows in `university.student`. It cannot update existing rows, alter the schema, or access other databases. Do not grant global privileges.
 
-## 8. Test private network connectivity
+If you want to retain the old `student_reader` account for read-only testing, leave it in place. The application itself must use `student_manager`.
 
-On the web EC2, test TCP port 3306:
+## 8. Test private connectivity
+
+From the web EC2:
 
 ```bash
 nc -zv DB_PRIVATE_IP 3306
-```
-
-If `nc` is missing:
-
-```bash
-sudo apt install netcat-openbsd -y
-```
-
-Then test MySQL authentication:
-
-```bash
-mysql -h DB_PRIVATE_IP -u student_reader -p university
+mysql -h DB_PRIVATE_IP -u student_manager -p university
 ```
 
 At the MySQL prompt:
@@ -239,122 +175,102 @@ SELECT * FROM student;
 exit;
 ```
 
-You should see the three sample records.
+If `nc` is missing, install it with `sudo apt install netcat-openbsd -y`.
 
-## 9. Configure the PHP application securely
+## 9. Configure the application and administrator password
 
-On the web EC2, create the configuration file outside the Apache document root:
+On the web EC2, generate a password hash for the web application's administrator login. Choose a strong, unique administrator password:
+
+```bash
+php -r 'echo password_hash("REPLACE_WITH_YOUR_ADMIN_PASSWORD", PASSWORD_DEFAULT), PHP_EOL;'
+```
+
+Copy the generated hash. Do not use the example text literally.
+
+Create the configuration outside the Apache document root:
 
 ```bash
 sudo nano /etc/university-db.php
 ```
 
-Use this PHP array format (replace the values; do not paste real credentials into GitHub):
+Use this format, replacing all values:
 
 ```php
 <?php
 return [
     'host' => 'DB_PRIVATE_IP',
-    'user' => 'student_reader',
-    'password' => 'REPLACE_WITH_THE_SAME_UNIQUE_STRONG_PASSWORD',
+    'user' => 'student_manager',
+    'password' => 'YOUR_DATABASE_ACCOUNT_PASSWORD',
+    'admin_password_hash' => 'YOUR_GENERATED_PASSWORD_HASH',
 ];
 ```
 
-Set ownership and permissions so Apache can read the file but ordinary users cannot:
+Protect the file:
 
 ```bash
 sudo chown root:www-data /etc/university-db.php
 sudo chmod 640 /etc/university-db.php
 ```
 
-Copy the application file from your local clone to the web EC2, or create it directly at `/var/www/html/index.php`. From the repository root, one transfer option is:
+Copy `web/index.php` from the repository to the web EC2 as `/var/www/html/index.php`, then run:
 
 ```bash
-scp -i CloudDevOps-Key.pem web/index.php ubuntu@WEB_PUBLIC_IP:/tmp/index.php
-```
-
-Then, on the web EC2:
-
-```bash
-sudo install -o root -g root -m 644 /tmp/index.php /var/www/html/index.php
-rm -f /tmp/index.php
+sudo chown root:root /var/www/html/index.php
+sudo chmod 644 /var/www/html/index.php
 php -l /var/www/html/index.php
 sudo systemctl restart apache2
 ```
 
-Open `http://WEB_PUBLIC_IP/` in your browser. You should see the three student records.
+Open `http://WEB_PUBLIC_IP/`. Sign in using the administrator password you chose. The page now supports adding a student and deleting a student record. Duplicate email addresses are rejected by the database's unique constraint.
 
-## 10. Verify database permissions
+Never commit the real `/etc/university-db.php` file, database password, administrator password, or password hash to GitHub. The example config in this repository contains placeholders only.
 
-From the web EC2, connect again:
+## 10. Test the application
 
-```bash
-mysql -h DB_PRIVATE_IP -u student_reader -p university
-```
+1. Sign in to the directory.
+2. Add a test student using a unique email address.
+3. Confirm the new row appears in the table.
+4. Delete that test student and confirm it disappears.
+5. Try adding the same email twice; the second request should show a duplicate-email message.
+6. Log out and confirm the login form appears.
+7. Confirm unauthenticated requests cannot add or delete records.
 
-Read test:
-
-```sql
-SELECT * FROM student;
-```
-
-Write-denial test (this should fail with an access-denied/ERROR 1142 message):
-
-```sql
-INSERT INTO student (name, email, course)
-VALUES ('Test User', 'test@example.com', 'Testing');
-```
-
-The failed INSERT confirms the application account is read-only. Exit the MySQL client with `exit;`.
-
-## 11. Test application behavior during a database outage
+## 11. Test database outage behavior
 
 On the DB EC2:
 
 ```bash
 sudo systemctl stop mysql
-sudo systemctl status mysql
 ```
 
-Refresh the web page. It should return HTTP 503 and show a generic message that the student directory is temporarily unavailable. It should not expose credentials or a stack trace.
-
-**Immediately restart MySQL after the test:**
+Refresh the application. It should show a generic unavailable message rather than credentials or a stack trace. Immediately restore MySQL:
 
 ```bash
 sudo systemctl start mysql
 sudo systemctl status mysql
 ```
 
-Refresh the page and confirm the student records return.
+Refresh and confirm the directory works again.
 
-## 12. Final security checks
+## 12. Security checks
 
-On the web EC2:
-
-```bash
-sudo rm -f /var/www/html/info.php /var/www/html/db-test.php
-sudo chown root:www-data /etc/university-db.php
-sudo chmod 640 /etc/university-db.php
-```
-
-- Keep the real DB configuration outside the web root.
-- Never commit passwords, private keys, or cloud credentials.
-- Remove any temporary private key copied to the web server; retain your secure local copy.
+- Keep the real database configuration outside the web root.
 - Keep DB security-group ingress limited to the web security group.
 - Do not expose port 3306 publicly.
-- Use HTTPS before using this pattern for real users or sensitive data.
+- Use HTTPS before using this pattern for real users or sensitive data. Without HTTPS, login credentials and session traffic can be intercepted.
+- This basic single-admin login is suitable for a learning lab, not a complete production identity system. For production, use HTTPS, rate limiting, stronger account management, and a proper authentication system.
+- Remove temporary test scripts and copied private keys from the web server.
 
-## 13. Clean up AWS resources to avoid charges
+## 13. Clean up AWS resources
 
 When finished, back up anything you want to keep, then remove resources in a deliberate order:
 
-1. Stop the application and confirm you no longer need the instances.
-2. Terminate both EC2 instances.
-3. Delete the NAT Gateway and wait until its state is deleted.
-4. Release the Elastic IP allocated for the NAT Gateway if it is no longer needed.
-5. Review EBS volumes and snapshots; delete only those you no longer need.
-6. Remove unused load balancers, public IPv4 addresses, and other billable resources if any were created.
-7. Delete security groups, subnets, route tables, Internet Gateway and VPC after dependent resources are removed.
-8. Review **Billing → Bills** and **Cost Explorer** for remaining usage.
+1. Terminate both EC2 instances.
+2. Delete the NAT Gateway and wait until its state is deleted.
+3. Release the NAT Gateway Elastic IP if it is no longer needed.
+4. Review EBS volumes and snapshots; delete only those you no longer need.
+5. Remove unused public IPv4 addresses and other billable resources.
+6. Delete security groups, subnets, route tables, Internet Gateway, and VPC after dependent resources are removed.
+7. Review **Billing → Bills** and **Cost Explorer** for remaining usage.
 
-Terminating EC2 instances does not automatically delete every resource or erase charges already incurred. Billing data can take time to update.
+Terminating EC2 instances does not automatically delete every resource or erase charges already incurred.
