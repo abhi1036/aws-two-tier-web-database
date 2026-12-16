@@ -83,8 +83,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $email = trim((string) ($_POST['email'] ?? ''));
             $course = trim((string) ($_POST['course'] ?? ''));
 
-            if ($name === '' || mb_strlen($name) > 100 ||
-                $course === '' || mb_strlen($course) > 100 ||
+            $nameLength = preg_match_all('/./us', $name);
+            $courseLength = preg_match_all('/./us', $course);
+
+            if ($name === '' || $nameLength === false || $nameLength > 100 ||
+                $course === '' || $courseLength === false || $courseLength > 100 ||
                 !filter_var($email, FILTER_VALIDATE_EMAIL) ||
                 strlen($email) > 254) {
                 $_SESSION['flash_message'] = 'Enter a valid name, email, and course. Name/course must be at most 100 characters.';
