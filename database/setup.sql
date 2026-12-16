@@ -22,13 +22,19 @@ ON DUPLICATE KEY UPDATE
     name = VALUES(name),
     course = VALUES(course);
 
--- Create the restricted application account separately, replacing WEB_PRIVATE_IP
--- and the password with values for your own environment:
+-- Create a dedicated application account on the DB server.
+-- Replace WEB_PRIVATE_IP and use a unique strong password.
+-- This account can view, add, and delete student rows, but cannot update
+-- existing rows or modify the schema.
 --
--- CREATE USER 'student_reader'@'WEB_PRIVATE_IP'
+-- CREATE USER 'student_manager'@'WEB_PRIVATE_IP'
 -- IDENTIFIED BY 'REPLACE_WITH_A_UNIQUE_STRONG_PASSWORD';
 --
--- GRANT SELECT ON university.student
--- TO 'student_reader'@'WEB_PRIVATE_IP';
+-- GRANT SELECT, INSERT, DELETE ON university.student
+-- TO 'student_manager'@'WEB_PRIVATE_IP';
 --
--- SHOW GRANTS FOR 'student_reader'@'WEB_PRIVATE_IP';
+-- SHOW GRANTS FOR 'student_manager'@'WEB_PRIVATE_IP';
+--
+-- If the old read-only account is no longer needed by the application,
+-- keep it for separate read-only tests or remove it deliberately:
+-- DROP USER 'student_reader'@'WEB_PRIVATE_IP';
